@@ -42,33 +42,45 @@ Or you can use a `.env` file in the root of the project.
 
 ## Usage
 
-The primary tool provided is `get_api_docs`.
+This tool is an MCP server and is meant to be used by an MCP client. For local development and testing, you can use the `@modelcontextprotocol/inspector`.
 
-### `get_api_docs`
+### Using the MCP Inspector
 
-Retrieves API documentation from the document server.
+1.  **Start the Inspector:**
+    Run the following command in your terminal. This will start the server and open an interactive client to communicate with it.
+    ```bash
+    npm run inspector
+    ```
 
-**Input:**
+2.  **List Available Tools:**
+    The inspector will connect to the server. To see a list of available tools, you can send a `listTools` request. The server should respond with the `get_api_docs` tool.
 
-- `featureKeys` (string): A comma-separated list of feature keys.
+3.  **Call the `get_api_docs` Tool:**
+    To call the tool, you need to send a `callTool` request. Paste the following JSON into the inspector. Remember to set the `ENDPOINT` environment variable before running the inspector.
 
-**Example:**
+    **Request:**
+    ```json
+    {
+      "method": "callTool",
+      "params": {
+        "name": "get_api_docs",
+        "arguments": {
+          "featureKeys": "admin.member.find,admin.member.create"
+        }
+      }
+    }
+    ```
 
-To retrieve the documentation for `admin.member.find` and `admin.member.create`, you would call the tool like this:
+    **Explanation:**
+    - `method`: Specifies the action, which is `callTool`.
+    - `params.name`: The name of the tool to call, `get_api_docs`.
+    - `params.arguments`: The arguments for the tool, in this case, the `featureKeys`.
 
-```
-{
-  "tool": "get_api_docs",
-  "arguments": {
-    "featureKeys": "admin.member.find,admin.member.create"
-  }
-}
-```
+4.  **Receive the Response:**
+    The server will execute the tool. It will make a `GET` request to:
+    `$ENDPOINT/swagger/directory.json?featureKeys=admin.member.find,admin.member.create`
 
-The tool will then make a `GET` request to:
-`$ENDPOINT/swagger/directory.json?featureKeys=admin.member.find,admin.member.create`
-
-And return the JSON response.
+    The JSON response from that server will be returned to you in the inspector as the `toolResult`.
 
 ## Development
 
