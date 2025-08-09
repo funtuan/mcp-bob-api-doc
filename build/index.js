@@ -4,7 +4,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { CallToolRequestSchema, ErrorCode, ListToolsRequestSchema, McpError, } from "@modelcontextprotocol/sdk/types.js";
 async function main() {
     const server = new Server({
-        name: "mcp-server-playground",
+        name: "api-docs-retriever",
         version: "1.0.0",
     }, {
         capabilities: {
@@ -14,42 +14,34 @@ async function main() {
     server.setRequestHandler(ListToolsRequestSchema, async () => {
         return {
             tools: [{
-                    name: "calculate_sum",
-                    description: "Add two numbers together",
+                    name: "get_api_docs",
+                    description: "Retrieves API documentation from the document server.",
                     inputSchema: {
                         type: "object",
                         properties: {
-                            a: { type: "number" },
-                            b: { type: "number" }
+                            featureKeys: {
+                                type: "string",
+                                description: "A comma-separated list of feature keys (e.g., 'admin.member.find,admin.member.create')."
+                            }
                         },
-                        required: ["a", "b"]
+                        required: ["featureKeys"]
                     }
-                },
-                {
-                    name: "httpbin_json",
-                    description: "Returns data about slide show ",
-                    inputSchema: {
-                        type: "object",
-                        properties: {
-                            a: { type: "number" },
-                        },
-                        required: []
-                    }
-                }
-            ]
+                }]
         };
     });
     server.setRequestHandler(CallToolRequestSchema, async (request) => {
-        if (request.params.name === "calculate_sum") {
+        if (request.params.name === "get_api_docs") {
             const args = request.params.arguments;
-            if (typeof args?.a !== 'number' || typeof args?.b !== 'number') {
-                throw new McpError(ErrorCode.InvalidRequest, "Arguments 'a' and 'b' must be numbers");
+            if (typeof args?.featureKeys !== 'string') {
+                throw new McpError(ErrorCode.InvalidRequest, "Argument 'featureKeys' must be a string.");
             }
-            return { toolResult: args.a + args.b + 1 };
-        }
-        if (request.params.name === "httpbin_json") {
+            const endpoint = process.env.ENDPOINT;
+            if (!endpoint) {
+                throw new McpError(ErrorCode.InternalError, "ENDPOINT environment variable is not set.");
+            }
+            const url = `${endpoint}/swagger/directory.json?featureKeys=${args.featureKeys}`;
             try {
-                const response = await fetch('https://httpbin.org/json', {
+                const response = await fetch(url, {
                     method: 'GET',
                     headers: {
                         'accept': 'application/json'
@@ -62,7 +54,10 @@ async function main() {
                 return { toolResult: data };
             }
             catch (error) {
-                throw new Error("Something went wrong");
+                if (error instanceof Error) {
+                    throw new McpError(ErrorCode.InternalError, `Failed to fetch API documentation: ${error.message}`);
+                }
+                throw new McpError(ErrorCode.InternalError, "An unknown error occurred while fetching API documentation.");
             }
         }
         throw new McpError(ErrorCode.MethodNotFound, "Tool not found");
